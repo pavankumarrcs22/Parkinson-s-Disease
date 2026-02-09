@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkinson's Disease Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="main-title">Parkinson's Disease Detection System</h1>
+            <p class="subtitle">AI-Powered Early Detection and Severity Assessment</p>
+        </header>
+
+        <main>
+            <div class="cards-container">
+                <div class="card detection-card">
+                    <div class="card-icon">🔍</div>
+                    <h2>Disease Detection</h2>
+                    <p>Upload a CSV file with patient voice data to detect Parkinson's Disease</p>
+                    <a href="/detection" class="btn btn-primary">Start Detection</a>
+                </div>
+
+                <div class="card severity-card">
+                    <div class="card-icon">📊</div>
+                    <h2>Severity Assessment</h2>
+                    <p>Upload a CSV file to assess the severity level of Parkinson's Disease</p>
+                    <a href="/severity" class="btn btn-secondary">Check Severity</a>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <h3>About This System</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <h4>🔬 Advanced AI Models</h4>
+                        <p>Powered by XGBoost and Ensemble models with high accuracy</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>📈 Severity Classification</h4>
+                        <p>Classify severity as Mild, Moderate, or Severe</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>📁 CSV Upload</h4>
+                        <p>Easy file upload and batch processing support</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>⚡ Fast Results</h4>
+                        <p>Get instant predictions with confidence scores</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 Parkinson's Disease Detection System. For research purposes.</p>
+        </footer>
+    </div>
+</body>
+</html>
+

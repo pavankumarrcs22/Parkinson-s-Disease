@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkinson's Disease Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="main-title">Parkinson's Disease Detection</h1>
+            <nav>
+                <a href="/" class="nav-link">Home</a>
+                <a href="/severity" class="nav-link">Severity Check</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div class="upload-card">
+                    <h2>Upload Patient Data</h2>
+                    <p class="instruction">Please upload a CSV file containing patient voice features.</p>
+                    
+                    <div class="required-features">
+                        <h3>Required Features:</h3>
+                        <div class="features-list">
+                            <span>MDVPFoHz</span>
+                            <span>MDVPFhiHz</span>
+                            <span>MDVPFloHz</span>
+                            <span>MDVPJitter</span>
+                            <span>MDVPShimmer</span>
+                            <span>HNR</span>
+                            <span>RPDE</span>
+                            <span>DFA</span>
+                            <span>spread1</span>
+                            <span>spread2</span>
+                            <span>D2</span>
+                        </div>
+                    </div>
+
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="file-upload-wrapper">
+                            <input type="file" id="fileInput" name="file" accept=".csv" required>
+                            <label for="fileInput" class="file-label">
+                                <span class="file-icon">📁</span>
+                                <span class="file-text">Choose CSV File</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span class="btn-text">Analyze</span>
+                            <span class="btn-loader" style="display: none;">Processing...</span>
+                        </button>
+                    </form>
+
+                    <div id="errorMessage" class="error-message" style="display: none;"></div>
+                </div>
+            </div>
+
+            <div id="resultsSection" class="results-section" style="display: none;">
+                <h2>Detection Results</h2>
+                <div id="resultsContainer"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById('uploadForm');
+        const fileInput = document.getElementById('fileInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsContainer = document.getElementById('resultsContainer');
+
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                document.querySelector('.file-text').textContent = e.target.files[0].name;
+            }
+        });
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.querySelector('.btn-text').style.display = 'none';
+            submitBtn.querySelector('.btn-loader').style.display = 'inline';
+            errorMessage.style.display = 'none';
+            resultsSection.style.display = 'none';
+
+            try {
+                const response = await fetch('/predict_detection', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    displayResults(data);
+                } else {
+                    showError(data.error || 'An error occurred');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.querySelector('.btn-text').style.display = 'inline';
+                submitBtn.querySelector('.btn-loader').style.display = 'none';
+            }
+        });
+
+        function displayResults(data) {
+            resultsContainer.innerHTML = `
+                <div class="summary-card">
+                    <h3>Summary</h3>
+                    <p>Total Patients Analyzed: <strong>${data.total_patients}</strong></p>
+                </div>
+                <div class="results-grid">
+                    ${data.results.map((result, index) => `
+                        <div class="result-card ${result.prediction_code === 1 ? 'positive' : 'negative'}">
+                            <div class="result-header">
+                                <h4>Patient #${result.row}</h4>
+                                <span class="status-badge ${result.prediction_code === 1 ? 'badge-positive' : 'badge-negative'}">
+                                    ${result.prediction}
+                                </span>
+                            </div>
+                            <div class="result-main-info">
+                            ${result.confidence ? `
+                                <div class="confidence">
+                                    <div class="progress-header">
+                                        <strong>Confidence:</strong>
+                                        <span class="progress-value">${result.confidence.toFixed(1)}%</span>
+                                    </div>
+                                    <div class="progress-bar-container">
+                                        <div class="progress-bar" style="width: ${result.confidence}%"></div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            ${result.probabilities ? `
+                                <div class="probabilities">
+                                    <h5>Probability Distribution:</h5>
+                                    <div class="prob-item">
+                                        <div class="prob-label-row">
+                                            <span>No PD:</span>
+                                            <span class="prob-value">${result.probabilities['No PD'].toFixed(1)}%</span>
+                                        </div>
+                                        <div class="progress-bar-container">
+                                            <div class="progress-bar prob-no-pd" style="width: ${result.probabilities['No PD']}%"></div>
+                                        </div>
+                                    </div>
+                                    <div class="prob-item">
+                                        <div class="prob-label-row">
+                                            <span>Has PD:</span>
+                                            <span class="prob-value">${result.probabilities['Has PD'].toFixed(1)}%</span>
+                                        </div>
+                                        <div class="progress-bar-container">
+                                            <div class="progress-bar prob-has-pd" style="width: ${result.probabilities['Has PD']}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            </div>
+                            <div class="result-recommendations">
+                            ${result.recommendations ? `
+                                <div class="recommendations ${result.recommendations.priority}">
+                                    <h5>📋 ${result.recommendations.title}</h5>
+                                    <ul class="recommendations-list">
+                                        ${result.recommendations.items.map(item => `
+                                            <li>${item}</li>
+                                        `).join('')}
+                                    </ul>
+                                    ${result.recommendations.urgent_actions && result.recommendations.urgent_actions.length > 0 ? `
+                                        <div class="urgent-actions">
+                                            <strong>⚠️ Urgent Actions:</strong>
+                                            <ul>
+                                                ${result.recommendations.urgent_actions.map(action => `
+                                                    <li>${action}</li>
+                                                `).join('')}
+                                            </ul>
+                                        </div>
+                                    ` : ''}
+                                    <div class="disclaimer">
+                                        <small>⚠️ These are general recommendations. Always consult with a qualified healthcare professional for personalized medical advice.</small>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
+

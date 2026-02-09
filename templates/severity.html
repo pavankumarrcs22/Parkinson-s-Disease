@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkinson's Disease Severity Assessment</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="main-title">Severity Assessment</h1>
+            <nav>
+                <a href="/" class="nav-link">Home</a>
+                <a href="/detection" class="nav-link">Detection</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div class="upload-card">
+                    <h2>Upload Patient Data</h2>
+                    <p class="instruction">Please upload a CSV file containing patient UPDRS data.</p>
+                    
+                    <div class="required-features">
+                        <h3>Required Features:</h3>
+                        <div class="features-list">
+                            <span>subject#</span>
+                            <span>age</span>
+                            <span>sex</span>
+                            <span>test_time</span>
+                            <span>motor_UPDRS</span>
+                            <span>Jitter(%)</span>
+                            <span>Jitter(Abs)</span>
+                            <span>Jitter:RAP</span>
+                            <span>Jitter:PPQ5</span>
+                            <span>Jitter:DDP</span>
+                            <span>Shimmer</span>
+                            <span>Shimmer(dB)</span>
+                            <span>Shimmer:APQ3</span>
+                            <span>Shimmer:APQ5</span>
+                            <span>Shimmer:APQ11</span>
+                            <span>Shimmer:DDA</span>
+                            <span>NHR</span>
+                            <span>HNR</span>
+                            <span>RPDE</span>
+                            <span>DFA</span>
+                            <span>PPE</span>
+                        </div>
+                    </div>
+
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="file-upload-wrapper">
+                            <input type="file" id="fileInput" name="file" accept=".csv" required>
+                            <label for="fileInput" class="file-label">
+                                <span class="file-icon">📁</span>
+                                <span class="file-text">Choose CSV File</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-secondary" id="submitBtn">
+                            <span class="btn-text">Assess Severity</span>
+                            <span class="btn-loader" style="display: none;">Processing...</span>
+                        </button>
+                    </form>
+
+                    <div id="errorMessage" class="error-message" style="display: none;"></div>
+                </div>
+            </div>
+
+            <div id="resultsSection" class="results-section" style="display: none;">
+                <h2>Severity Assessment Results</h2>
+                <div id="resultsContainer"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById('uploadForm');
+        const fileInput = document.getElementById('fileInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsContainer = document.getElementById('resultsContainer');
+
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                document.querySelector('.file-text').textContent = e.target.files[0].name;
+            }
+        });
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.querySelector('.btn-text').style.display = 'none';
+            submitBtn.querySelector('.btn-loader').style.display = 'inline';
+            errorMessage.style.display = 'none';
+            resultsSection.style.display = 'none';
+
+            try {
+                const response = await fetch('/predict_severity', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    displayResults(data);
+                } else {
+                    showError(data.error || 'An error occurred');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.querySelector('.btn-text').style.display = 'inline';
+                submitBtn.querySelector('.btn-loader').style.display = 'none';
+            }
+        });
+
+        function getSeverityClass(severity) {
+            severity = severity.toLowerCase();
+            if (severity === 'mild') return 'severity-mild';
+            if (severity === 'moderate') return 'severity-moderate';
+            if (severity === 'severe') return 'severity-severe';
+            return '';
+        }
+
+        function getSeverityColor(severity) {
+            severity = severity.toLowerCase();
+            if (severity === 'mild') return '#4CAF50';
+            if (severity === 'moderate') return '#FF9800';
+            if (severity === 'severe') return '#F44336';
+            return '#666';
+        }
+
+        function displayResults(data) {
+            resultsContainer.innerHTML = `
+                <div class="summary-card">
+                    <h3>Summary</h3>
+                    <p>Total Patients Analyzed: <strong>${data.total_patients}</strong></p>
+                </div>
+                <div class="results-grid">
+                    ${data.results.map((result, index) => `
+                        <div class="result-card severity-card ${getSeverityClass(result.severity_level)}">
+                            <div class="result-header">
+                                <h4>Patient #${result.row}</h4>
+                                <span class="severity-badge" style="background-color: ${getSeverityColor(result.severity_level)}">
+                                    ${result.severity_level}
+                                </span>
+                            </div>
+                            <div class="result-main-info">
+                            ${result.confidence ? `
+                                <div class="confidence">
+                                    <div class="progress-header">
+                                        <strong>Confidence:</strong>
+                                        <span class="progress-value">${result.confidence.toFixed(1)}%</span>
+                                    </div>
+                                    <div class="progress-bar-container">
+                                        <div class="progress-bar" style="width: ${result.confidence}%"></div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            ${result.probabilities ? `
+                                <div class="probabilities">
+                                    <h5>Probability Distribution:</h5>
+                                    ${Object.entries(result.probabilities).map(([key, value]) => {
+                                        let barClass = 'prob-mild';
+                                        if (key === 'Moderate') barClass = 'prob-moderate';
+                                        if (key === 'Severe') barClass = 'prob-severe';
+                                        return `
+                                        <div class="prob-item">
+                                            <div class="prob-label-row">
+                                                <span>${key}:</span>
+                                                <span class="prob-value">${value.toFixed(1)}%</span>
+                                            </div>
+                                            <div class="progress-bar-container">
+                                                <div class="progress-bar ${barClass}" style="width: ${value}%"></div>
+                                            </div>
+                                        </div>
+                                    `}).join('')}
+                                </div>
+                            ` : ''}
+                            </div>
+                            <div class="result-recommendations">
+                            ${result.recommendations ? `
+                                <div class="recommendations ${result.recommendations.priority}">
+                                    <h5>📋 ${result.recommendations.title}</h5>
+                                    ${result.recommendations.medication_note ? `
+                                        <div class="medication-note">
+                                            <strong>💊 Medication Note:</strong> ${result.recommendations.medication_note}
+                                        </div>
+                                    ` : ''}
+                                    ${result.recommendations.monitoring ? `
+                                        <div class="monitoring-note">
+                                            <strong>📅 Monitoring:</strong> ${result.recommendations.monitoring}
+                                        </div>
+                                    ` : ''}
+                                    <ul class="recommendations-list">
+                                        ${result.recommendations.items.map(item => `
+                                            <li>${item}</li>
+                                        `).join('')}
+                                    </ul>
+                                    ${result.recommendations.urgent_actions && result.recommendations.urgent_actions.length > 0 ? `
+                                        <div class="urgent-actions">
+                                            <strong>⚠️ Urgent Actions:</strong>
+                                            <ul>
+                                                ${result.recommendations.urgent_actions.map(action => `
+                                                    <li>${action}</li>
+                                                `).join('')}
+                                            </ul>
+                                        </div>
+                                    ` : ''}
+                                    ${result.recommendations.caregiver_support ? `
+                                        <div class="caregiver-note">
+                                            <strong>👨‍👩‍👧‍👦 Caregiver Support:</strong> ${result.recommendations.caregiver_support}
+                                        </div>
+                                    ` : ''}
+                                    <div class="disclaimer">
+                                        <small>⚠️ These are general recommendations. Always consult with a qualified healthcare professional for personalized medical advice.</small>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
+
